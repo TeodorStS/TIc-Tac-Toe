@@ -16,7 +16,6 @@ tic_tac_toe/
 ├── requirements.txt
 ├── Dockerfile
 ├── docker-compose.yml
-├── fly.toml
 └── web/
     ├── index.html
     ├── style.css
@@ -43,6 +42,18 @@ Then open `http://localhost:5000` in your browser.
 docker compose up -d --build
 ```
 The port is published on the Docker bridge (`172.17.0.1:5000`) so an Nginx container can proxy to it without exposing it to the internet. To try it locally instead, run `BIND_ADDR=127.0.0.1 docker compose up --build` and open `http://localhost:5000`.
+
+## Deploying
+
+It runs on my Hetzner server behind the Nginx container from [homelab-stack](https://github.com/TeodorStS/homelab-stack). To ship a change, merge it into `main`, then on the server:
+
+```bash
+cd <this repo's folder>
+git pull
+docker compose up -d --build
+```
+
+Check it with `curl -s http://172.17.0.1:5000/new`, which should print an empty board.
 
 ## Dependencies
 
