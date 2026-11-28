@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap');
+/* DM Mono is loaded with <link> tags in index.html (an @import here would delay it) */
 
 :root {
   --bg:       #111111;
@@ -11,6 +11,12 @@
   --hover:    #222222;
   --win:      #1f2a1f;
   --win-text: #6fcf6f;
+  --focus:    #6fcf6f;
+
+  /* fluid cell size: 120px on desktop, shrinks to fit narrow phones */
+  --cell: min(120px, calc((100vw - 48px) / 3));
+
+  color-scheme: dark;
 }
 
 * {
@@ -23,7 +29,15 @@ body {
   background-color: var(--bg);
   color: var(--text);
   font-family: 'DM Mono', monospace;
+  /* dvh follows the visible viewport on mobile, so the board isn't pushed under the browser bar */
   min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+main {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -49,17 +63,24 @@ h1 {
 /* The board uses a grid but relies on cell borders for the lines */
 #board {
   display: grid;
-  grid-template-columns: repeat(3, 120px);
-  grid-template-rows: repeat(3, 120px);
+  grid-template-columns: repeat(3, var(--cell));
+  grid-template-rows: repeat(3, var(--cell));
 }
 
 .cell {
-  width: 120px;
-  height: 120px;
+  /* reset the native <button> look so it matches the old flat cells */
+  appearance: none;
+  background: none;
+  border: none;
+  border-radius: 0;
+  font-family: inherit;
+
+  width: var(--cell);
+  height: var(--cell);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 42px;
+  font-size: calc(var(--cell) * 0.35);
   font-weight: 500;
   cursor: pointer;
   color: var(--text);
@@ -82,13 +103,24 @@ h1 {
   border-bottom: none;
 }
 
-.cell:hover:not(.taken) {
+.cell:hover:not([aria-disabled="true"]) {
   background-color: var(--hover);
 }
 
-.cell.taken {
+.cell[aria-disabled="true"] {
   cursor: default;
 }
+
+/* while the AI is thinking, show it's not your turn yet */
+#board.is-busy .cell { cursor: progress; }
+
+/* keyboard focus: drawn inside the cell so it isn't clipped by its neighbours */
+.cell:focus-visible,
+#reset-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+}
+#reset-btn:focus-visible { outline-offset: 3px; }
 
 /* O is bright, X is muted — visually separates player from AI */
 .cell.player {
@@ -105,6 +137,12 @@ h1 {
   color: var(--win-text);
 }
 
+/* Windows High Contrast / forced colours: keep the grid lines and winning cells visible */
+@media (forced-colors: active) {
+  .cell { border-color: CanvasText; }
+  .cell.win-cell { background-color: Highlight; color: HighlightText; forced-color-adjust: none; }
+}
+
 #reset-btn {
   background: none;
   border: 1px solid var(--border);
@@ -114,6 +152,7 @@ h1 {
   letter-spacing: 0.15em;
   text-transform: uppercase;
   padding: 10px 28px;
+  min-height: 44px;   /* comfortable touch target */
   cursor: pointer;
   transition: border-color 0.15s, color 0.15s;
 }

@@ -5,27 +5,32 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tic Tac Toe</title>
+    <meta name="description" content="Play tic-tac-toe against an unbeatable minimax AI." />
+    <!-- the page is dark-only: tell the browser so scrollbars, controls and the first paint match -->
+    <meta name="color-scheme" content="dark" />
 
-    <!-- Links to our separate CSS file. The browser will load and apply it before rendering the page -->
+    <!-- Load the font with <link> (not @import inside the CSS), so it doesn't wait for style.css first -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap" />
     <link rel="stylesheet" href="style.css" />
+
+    <!-- defer: runs after the HTML is parsed, without blocking it -->
+    <script src="script.js" defer></script>
   </head>
 
   <body>
+    <main>
+      <h1>Tic Tac Toe</h1>
 
-    <h1>Tic Tac Toe</h1>
+      <!-- role="status" makes screen readers announce "you win.", "ai wins." etc. when the text changes -->
+      <p id="status" role="status">Your turn</p>
 
-    <!-- This div will show messages like "Your turn", "You win", "AI wins" -->
-    <p id="status">Your turn</p>
+      <!-- The 9 cells are real <button>s created by JavaScript, so the board works with a keyboard -->
+      <div id="board" role="group" aria-label="Board" aria-describedby="status"></div>
 
-    <!-- This div is the board container. The 9 cells will be created inside it by JavaScript -->
-    <div id="board"></div>
-
-    <button id="reset-btn">New Game</button>
-
-    <!-- Links to our separate JS file. Placed at the bottom of body so that the HTML elements
-      above are already loaded before the script tries to access them -->
-    <script src="script.js"></script>
-
+      <button id="reset-btn" type="button">New Game</button>
+    </main>
   </body>
 
 </html>
