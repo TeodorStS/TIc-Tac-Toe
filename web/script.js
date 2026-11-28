@@ -7,39 +7,44 @@ const resetBtn = document.getElementById("reset-btn");
 // Browser now owns the board state
 let boardState = null;
 let gameOver   = false;
+let busy       = false;   // true while waiting for the server, so a double click can't send two moves
 
+const MARKS = { 0: "", 1: "O", 2: "X" };
+const NAMES = { 0: "empty", 1: "O, you", 2: "X, AI" };
+
+// Build the 9 cells once. Each one is a real <button>, so it can be reached
+// with Tab and pressed with Enter/Space — no extra keyboard code needed.
+const cells = [];
+for (let row = 0; row < 3; row++) {
+  for (let col = 0; col < 3; col++) {
+    const cell = document.createElement("button");
+    cell.type = "button";
+    cell.className = "cell";
+    cell.addEventListener("click", () => handleMove(row, col));
+    boardEl.appendChild(cell);
+    cells.push({ el: cell, row, col });
+  }
+}
+
+// Update the existing cells instead of rebuilding them, so keyboard focus
+// stays on the cell you just played.
 function renderBoard(winCells = []) {
-  boardEl.innerHTML = "";
+  for (const { el, row, col } of cells) {
+    const value = boardState ? boardState[row][col] : 0;
+    const isWin = winCells.some(([wr, wc]) => wr === row && wc === col);
 
-  for (let row = 0; row < 3; row++) {
-    for (let col = 0; col < 3; col++) {
-      const cell  = document.createElement("div");
-      cell.classList.add("cell");
+    el.textContent = MARKS[value];
+    el.classList.toggle("taken", value !== 0);
+    el.classList.toggle("player", value === 1);
+    el.classList.toggle("ai", value === 2);
+    el.classList.toggle("win-cell", isWin);
 
-      const value = boardState[row][col];
-
-      if (value === 1) {
-        cell.textContent = "O";
-        cell.classList.add("taken", "player");
-
-      } else if (value === 2) {
-        cell.textContent = "X";
-        cell.classList.add("taken", "ai");
-
-      } else {
-        if (!gameOver) {
-          cell.addEventListener("click", function() {
-            handleMove(row, col);
-          });
-        }
-      }
-
-      if (winCells.some(([wr, wc]) => wr === row && wc === col)) {
-        cell.classList.add("win-cell");
-      }
-
-      boardEl.appendChild(cell);
-    }
+    // aria-disabled (not disabled) keeps taken cells focusable, so screen reader
+    // users can still move around the board and hear what's in each square
+    const playable = value === 0 && !gameOver && boardState;
+    el.setAttribute("aria-disabled", playable ? "false" : "true");
+    el.setAttribute("aria-label",
+      `Row ${row + 1}, column ${col + 1}: ${NAMES[value]}${isWin ? ", winning line" : ""}`);
   }
 }
 
@@ -58,49 +63,73 @@ function getWinCells(board, player) {
   return [];
 }
 
+function setBusy(value) {
+  busy = value;
+  boardEl.classList.toggle("is-busy", value);
+}
+
 async function handleMove(row, col) {
-  const response = await fetch(API + "/move", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    // Send the current board along with the move
-    body: JSON.stringify({ board: boardState, row: row, col: col })
-  });
+  if (busy || gameOver || !boardState || boardState[row][col] !== 0) return;
+  setBusy(true);
 
-  const data = await response.json();
+  try {
+    const response = await fetch(API + "/move", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      // Send the current board along with the move
+      body: JSON.stringify({ board: boardState, row: row, col: col })
+    });
 
-  if (data.error) {
-    console.log("Server error:", data.error);
-    return;
-  }
+    const data = await response.json();
 
-  // Update the browser's copy of the board
-  boardState = data.board;
+    if (data.error) {
+      console.log("Server error:", data.error);
+      return;
+    }
 
-  if (data.game_over) {
-    gameOver = true;
-    const winnerPlayer = data.winner === 1 ? 1 : 2;
-    const winCells = data.winner !== "draw" ? getWinCells(boardState, winnerPlayer) : [];
-    renderBoard(winCells);
+    // Update the browser's copy of the board
+    boardState = data.board;
 
-    if (data.winner === 1)       statusEl.textContent = "you win.";
-    else if (data.winner === 2)  statusEl.textContent = "ai wins.";
-    else                         statusEl.textContent = "draw.";
-  } else {
-    renderBoard();
-    statusEl.textContent = "your turn";
+    if (data.game_over) {
+      gameOver = true;
+      const winnerPlayer = data.winner === 1 ? 1 : 2;
+      const winCells = data.winner !== "draw" ? getWinCells(boardState, winnerPlayer) : [];
+      renderBoard(winCells);
+
+      if (data.winner === 1)       statusEl.textContent = "you win.";
+      else if (data.winner === 2)  statusEl.textContent = "ai wins.";
+      else                         statusEl.textContent = "draw.";
+    } else {
+      renderBoard();
+      statusEl.textContent = "your turn";
+    }
+  } catch (err) {
+    console.log("Network error:", err);
+    statusEl.textContent = "couldn't reach the server. try again.";
+  } finally {
+    setBusy(false);
   }
 }
 
 async function handleReset() {
-  const response = await fetch(API + "/new");
-  const data     = await response.json();
-  boardState = data.board;
-  gameOver   = false;
-  renderBoard();
-  statusEl.textContent = "your turn";
+  setBusy(true);
+  try {
+    const response = await fetch(API + "/new");
+    const data     = await response.json();
+    boardState = data.board;
+    gameOver   = false;
+    renderBoard();
+    statusEl.textContent = "your turn";
+  } catch (err) {
+    console.log("Network error:", err);
+    statusEl.textContent = "couldn't reach the server. press new game to retry.";
+  } finally {
+    setBusy(false);
+  }
 }
 
-// On page load, fetch a fresh board from the server
+// Draw the empty board straight away, then fetch a fresh one from the server
+renderBoard();
 handleReset();
 
 resetBtn.addEventListener("click", handleReset);
